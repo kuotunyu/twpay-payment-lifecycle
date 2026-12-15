@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from sqlalchemy import update
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
@@ -228,6 +229,8 @@ def query_and_sync_subscription(
     transport: FormTransport = post_form,
 ) -> SubscriptionQueryLog:
     """Query recurring details and recover missing charge-ledger rows safely."""
+    version = subscription.updated_at
+    status = subscription.status
     request = gateway.build_period_query_request(order.order_no)
     try:
         body = transport(request.action_url, request.fields)
@@ -261,6 +264,11 @@ def query_and_sync_subscription(
         and result.frequency == subscription.frequency
         and result.exec_times == subscription.exec_times
     )
+    remote_status = {
+        "0": SubscriptionStatus.CANCELED,
+        "1": SubscriptionStatus.ACTIVE,
+        "2": SubscriptionStatus.COMPLETED,
+    }.get(result.exec_status)
     accepted = (
         result.code == "1"
         and order_matched
@@ -268,7 +276,38 @@ def query_and_sync_subscription(
         and schedule_matched
         and result.total_success_times is not None
         and result.total_success_amount is not None
+        and result.total_success_times >= subscription.success_times
+        and result.total_success_amount >= subscription.success_amount
+        and remote_status is not None
+        and (
+            status not in (SubscriptionStatus.CANCELED, SubscriptionStatus.COMPLETED)
+            or status == remote_status
+        )
     )
+    if accepted:
+        # Claim the snapshot after network I/O, in the same transaction as the ledger.
+        table = Subscription.__table__
+        failures = sum(str(e.get("RtnCode", "")) != "1" for e in result.exec_log)
+        change = (
+            update(table)
+            .where(
+                table.c.id == subscription.id,
+                table.c.updated_at == version,
+                table.c.status == status,
+                table.c.success_times == subscription.success_times,
+                table.c.success_amount == subscription.success_amount,
+            )
+            .values(
+                status=remote_status,
+                success_times=result.total_success_times,
+                success_amount=result.total_success_amount,
+                failure_times=max(subscription.failure_times, failures),
+                last_message="Recurring detail synchronized from ECPay stage",
+                updated_at=datetime.now(),
+            )
+        )
+        accepted = session.connection().execute(change).rowcount == 1
+        session.expire(subscription)
     recovered = 0
     if accepted:
         existing_trade_nos = {
@@ -301,20 +340,6 @@ def query_and_sync_subscription(
             )
             existing_trade_nos.add(trade_no)
             recovered += 1
-
-        subscription.success_times = result.total_success_times or 0
-        subscription.success_amount = result.total_success_amount or 0
-        subscription.failure_times = sum(
-            str(entry.get("RtnCode", "")) != "1" for entry in result.exec_log
-        )
-        subscription.status = {
-            "0": SubscriptionStatus.CANCELED,
-            "1": SubscriptionStatus.ACTIVE,
-            "2": SubscriptionStatus.COMPLETED,
-        }.get(result.exec_status, subscription.status)
-        subscription.last_message = "Recurring detail synchronized from ECPay stage"
-        subscription.updated_at = datetime.now()
-        session.add(subscription)
 
     log = SubscriptionQueryLog(
         subscription_id=subscription.id or 0,
