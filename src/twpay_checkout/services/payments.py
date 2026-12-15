@@ -224,7 +224,7 @@ def process_notification(
             subscription = session.exec(
                 select(Subscription).where(Subscription.order_id == order.id)
             ).first()
-            if subscription is not None:
+            if subscription is not None and subscription.status == SubscriptionStatus.PENDING:
                 subscription.status = SubscriptionStatus.ACTIVE
                 subscription.success_times = max(subscription.success_times, 1)
                 subscription.success_amount = max(
