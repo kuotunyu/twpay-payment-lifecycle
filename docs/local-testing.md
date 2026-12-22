@@ -36,7 +36,7 @@ uv run python scripts/update_tunnel_url.py https://xxxx.trycloudflare.com
 |---|---|---|---|
 | 1 | 信用卡單次付款 | 測試卡 `4311-9511-1111-1111`、未來效期、CVV `123`、OTP `1234` | ReturnURL 驗簽與金額核對通過，訂單成為 `paid` |
 | 2 | ATM 取號與入帳 | 完成取號，再到綠界測試後台對該筆執行模擬付款 | `pending → awaiting_payment → paid` |
-| 3 | 定期定額 | 選擇「每月扣款 3 期」，用同一張測試卡與 OTP 完成首期 | 訂單 `paid`、訂閱 `active`、成功期數 1/3 |
+| 3 | 定期定額 | 選擇「每月一次，共 3 期」，用同一張測試卡與 OTP 完成首期 | 訂單 `paid`、訂閱 `active`、成功期數 1/3 |
 | 4 | 主動查詢復原 | 到 `/admin/operations` 查詢單次訂單或訂閱 | 同步綠界狀態，必要時補回本機漏記的首期扣款 |
 | 5 | 終止定期扣款 | 在營運台終止仍為 `active` 的訂閱 | 綠界回覆成功，本機訂閱成為 `canceled`；再次查詢應顯示 `ExecStatus=0` |
 | 6 | 退款策略 | 對已付款訂單送出退款模擬 | 建立可稽核、冪等的 `SIMULATED` 紀錄，不呼叫正式環境 API |

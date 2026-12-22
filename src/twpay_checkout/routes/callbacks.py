@@ -1,6 +1,6 @@
 """Gateway callback endpoints.
 
-背景通知（notify / payment-info）是訂單狀態的唯一寫入路徑；
+訂單狀態只由驗簽通過的通知（notify / payment-info、藍新取號 customer）或主動查單寫入；
 前景導回（return）只做顯示——導向訂單頁，頁面內容一律讀 DB。
 兩家的前景導回都是 Form POST，所以這裡全部開 POST。
 """
@@ -106,7 +106,7 @@ async def ecpay_front_return(
 ):
     """ECPay OrderResultURL（信用卡）／ClientRedirectURL（ATM 取號）前景導回。
 
-    只做顯示：導向訂單頁，狀態一律以 DB（背景通知的結果）為準。
+    只做顯示：導向訂單頁，狀態一律以 DB（通知或主動查單的結果）為準。
     """
     payload = await _form_dict(request)
     return _redirect_to_order(request, session, payload.get("MerchantTradeNo", ""))
