@@ -41,7 +41,7 @@ sequenceDiagram
     Note over App,ECPay: 檢查 CheckMacValue 簽章<br/>以 DB 金額為唯一真相，進行冪等狀態轉移
     App-->>ECPay: 4. 回應 1|OK
     Ops->>ECPay: 5. QueryTradeInfo / PeriodInfo / Cancel
-    ECPay-->>Ops: 6. 簽章回應
+    ECPay-->>Ops: 6. 回應（QueryTradeInfo / Cancel 驗簽，PeriodInfo 比對編號、金額與週期）
     Ops->>App: 7. 三重比對後補償並記錄 Audit Trail
 ```
 
@@ -131,11 +131,11 @@ flowchart TD
 uv sync --locked
 copy .env.example .env
 
-# 2. 執行全量 103 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
+# 2. 執行全量 116 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
 uv run python -m pytest -q
 
 # 3. 啟動服務 (開啟 http://127.0.0.1:8000/)
 uv run python -m uvicorn twpay_checkout.main:app
 ```
 
-系統測試覆蓋 103 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。
+系統測試覆蓋 116 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。

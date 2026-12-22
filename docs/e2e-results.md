@@ -64,8 +64,10 @@ pending
   → 再查：ExecStatus=0 / subscription=canceled
 ```
 
-上述 Query 與 Cancel 的 request／response 都保存 immutable audit log。終止是不可逆
+上述 Query 與 Cancel 的 response 與驗證結果都寫入 immutable audit log。終止是不可逆
 操作；成功後畫面不再提供 Cancel 按鈕。
+
+> 2026-12-22 更正：原文寫「request／response 都保存」；實際只保存回應內容與驗證結果，不保存送出的 request。
 
 ## 明確限制與非即時可驗證範圍
 

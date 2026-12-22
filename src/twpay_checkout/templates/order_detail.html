@@ -115,7 +115,7 @@
 
 {% if status.value in ("pending", "awaiting_payment") %}
 <script>
-  // 訂單狀態只信「驗簽通過的背景通知」；前端輪詢僅為了讓狀態變化即時可見。
+  // 訂單狀態只信「驗簽通過的通知或主動查單」；前端輪詢僅為了讓狀態變化即時可見。
   const current = "{{ status.value }}";
   const timer = setInterval(async () => {
     try {
