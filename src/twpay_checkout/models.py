@@ -306,8 +306,8 @@ class GatewayQueryLog(SQLModel, table=True):
 class RefundRequest(SQLModel, table=True):
     """Audited sandbox refund/void simulation.
 
-    ECPay explicitly provides no test endpoint for the credit-card action API,
-    so this table never claims a live gateway refund.
+    This project does not call the ECPay credit-card action API, so this table
+    never claims a live gateway refund.
     """
 
     __tablename__ = "refund_request"

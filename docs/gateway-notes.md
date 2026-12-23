@@ -1,7 +1,7 @@
 # 金流商規格筆記（ECPay AIO × NewebPay MPG，測試環境）
 
 > 調查日期：**2026-07-17**。規格一律以官方文件為準；本文所有「官方範例值」均已在本專案 venv 以 Python 重算驗證（見各節標註）。
-> 藍新現行官方手冊 PDF 存於 `docs/vendor/NDNF-1.2.3.pdf`（gitignore，僅本地參考）。
+> 本專案依據的藍新官方手冊 PDF 存於 `docs/vendor/NDNF-1.2.3.pdf`（gitignore，僅本地參考）。
 >
 > 來源優先序：官方線上文件／官方 PDF 手冊 > 官方程式碼（GitHub、WordPress 外掛）> 第三方轉錄（僅交叉參考，文中標註）。
 
@@ -115,10 +115,10 @@ HashIV  = EkRm7iFT261dpevs
 #### 8.3 退款／取消
 
 - 信用卡操作前必須先查明細狀態，再選擇動作：已授權用 `N` 放棄；要關帳的全額退款依序 `E` 取消、`N` 放棄，部分退款用 `R`；已關帳用 `R` 退刷。
-- **官方測試環境無法實際授權，因此沒有可呼叫的測試請退款端點**；正式端點是 `https://ecpayment.ecpay.com.tw/1.0.0/Credit/DoAction`，本專案禁止呼叫。
-- 因此作品中的 refund workflow 只做狀態機、金額／冪等檢查、稽核紀錄與明確標示的 sandbox simulation；絕不以 mock 成功冒充 live E2E。正式 transport 預設關閉且不包含 production URL。
+- 官方 AIO 文件列有測試端點 `https://payment-stage.ecpay.com.tw/CreditDetail/DoAction`（表單 POST，2026-12-23 查閱）。**本專案沒有串接，也沒有實測它的行為**；正式端點 `https://payment.ecpay.com.tw/CreditDetail/DoAction` 禁止呼叫。
+- 作品中的 refund workflow 只做狀態機、金額／冪等檢查、稽核紀錄與明確標示的 sandbox simulation；絕不以 mock 成功冒充 live E2E。正式 transport 預設關閉且不包含 production URL。
 - 定期定額停用不能使用信用卡請退款 API，需使用定期定額訂單作業 API 或後台。
-- 官方來源：<https://developers.ecpay.com.tw/35642/>。
+- 官方來源：<https://developers.ecpay.com.tw/2885/>。
 
 #### 8.4 每日對帳
 
@@ -134,7 +134,7 @@ HashIV  = EkRm7iFT261dpevs
 
 ### 1. 手冊版本與端點
 
-- 現行手冊：**《線上交易─幕前支付技術串接手冊》NDNF-1.2.3（2026-07-14 發布）**，官方下載頁 <https://www.newebpay.com/website/Page/content/download_api>（對程式抓取回 403，需瀏覽器人工下載）。本地副本：`docs/vendor/NDNF-1.2.3.pdf`。
+- 本專案依據的手冊：**《線上交易─幕前支付技術串接手冊》NDNF-1.2.3（2026-07-14 發布）**。官方已更新到 NDNF-1.2.6（2026-10-01，2026-12-23 查閱），兩版差異尚未比對，官方下載頁 <https://www.newebpay.com/website/Page/content/download_api>（對程式抓取回 403，需瀏覽器人工下載）。本地副本：`docs/vendor/NDNF-1.2.3.pdf`。
 - `Version` 參數：手冊規格值 **2.3**；**2.0 完全相容**且官方範例程式自身用 2.0 → **本專案用 2.0**（TWQR／OrderDetail 等 2.2+/2.3 專屬功能不用）。
 
 | API | 測試環境（本專案唯一使用） | 正式環境（**禁止**） | Version |
@@ -175,7 +175,7 @@ TradeSha = C80876AEBAC0036268C0E240E5BFF69C0470DE9606EEE083C5C8DD64FDB3347A
 解密後   = Status=SUCCESS&Message=%E6%8E%88%E6%AC%8A%E6%88%90%E5%8A%9F&MerchantID=MS127874575&Amt=30&TradeNo=23092714215835071&MerchantOrderNo=Vanespl_ec_1695795668&RespondType=String&IP=123.51.237.115&EscrowBank=HNCB&PaymentType=CREDIT&RespondCode=00&Auth=115468&Card6No=400022&Card4No=1111&Exp=2609&AuthBank=KGI&TokenUseStatus=0&InstFirst=0&InstEach=0&Inst=0&ECI=&PayTime=2023-09-27+14%3A21%3A59&PaymentMethod=CREDIT
 ```
 
-（此筆範例 padding 為 9 bytes；解密實作仍需容忍到 32，理由見 §2。舊網路流傳的 spgateway 時代範例——HashKey=`1234…`——數學上自洽，可作次要測試向量，但非現行手冊內容。）
+（此筆範例 padding 為 9 bytes；解密實作仍需容忍到 32，理由見 §2。舊網路流傳的 spgateway 時代範例——HashKey=`1234…`——數學上自洽，可作次要測試向量，但非 NDNF-1.2.3 手冊內容。）
 
 ### 4. 測試環境
 
@@ -236,4 +236,4 @@ TradeSha = C80876AEBAC0036268C0E240E5BFF69C0470DE9606EEE083C5C8DD64FDB3347A
 3. **綠界 ATM**：下單取號（PaymentInfoURL → `awaiting_payment`，頁面顯示虛擬帳號）→ vendor-stage 後台「模擬付款」→ ReturnURL（SimulatePaid=1）→ `paid`。
 4. **藍新信用卡**：下單 → 測試卡 `4000-2211-1111-1111` → NotifyURL → `paid`。
 5. **藍新 ATM（VACC）**：下單取號（CustomerURL → `awaiting_payment`）→ 沙盒自動發 NotifyURL → `paid`。
-6. 全程可在 `/admin/notifications` 稽核頁看到每筆原始通知、驗簽結果、金額比對結果與處理結果。
+6. 全程可在本機的 <http://localhost:8000/admin/notifications> 稽核頁看到每筆原始通知、驗簽結果、金額比對結果與處理結果。
