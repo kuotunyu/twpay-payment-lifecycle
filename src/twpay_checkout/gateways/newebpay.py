@@ -33,7 +33,7 @@ STAGE_QUERY_URL = "https://ccore.newebpay.com/API/QueryTradeInfo"
 _ALLOWED_TEST_HOST = "ccore.newebpay.com"
 
 MPG_VERSION = "2.0"  # 手冊規格值為 2.3；2.0 完全相容且為官方範例採用（gateway-notes.md）
-ATM_EXPIRE_DAYS = 7  # ExpireDate 官方預設：取號起算第 7 天 23:59:59
+ATM_EXPIRE_DAYS = 7  # ExpireDate＝建單日加 7 天（官方預設把取號當天算第 1 天，會早一天）
 
 _AES_BLOCK = 16
 

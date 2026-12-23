@@ -131,11 +131,11 @@ flowchart TD
 uv sync --locked
 copy .env.example .env
 
-# 2. 執行全量 129 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
+# 2. 執行全量 140 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
 uv run python -m pytest -q
 
 # 3. 啟動服務 (開啟 http://127.0.0.1:8000/)
 uv run python -m uvicorn twpay_checkout.main:app
 ```
 
-系統測試覆蓋 129 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。
+系統測試覆蓋 140 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。

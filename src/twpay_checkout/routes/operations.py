@@ -8,7 +8,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlmodel import Session, select
 
 from ..config import Settings
-from ..deps import get_session, get_settings, require_local_request, templates
+from ..deps import (
+    get_session,
+    get_settings,
+    require_local_request,
+    require_same_origin,
+    templates,
+)
 from ..gateways.ecpay import EcpayGateway
 from ..models import (
     GatewayName,
@@ -32,7 +38,10 @@ from ..services.operations import (
     simulate_refund,
 )
 
-router = APIRouter(prefix="/admin", dependencies=[Depends(require_local_request)])
+router = APIRouter(
+    prefix="/admin",
+    dependencies=[Depends(require_local_request), Depends(require_same_origin)],
+)
 
 
 def _order(session: Session, order_no: str) -> Order:
