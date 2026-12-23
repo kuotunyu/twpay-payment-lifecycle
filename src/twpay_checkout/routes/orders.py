@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
-from ..deps import get_session, templates
+from ..deps import get_session, require_local_request, templates
 from ..models import (
     GatewayQueryLog,
     Order,
@@ -107,7 +107,11 @@ def order_status(order_no: str, session: Annotated[Session, Depends(get_session)
     }
 
 
-@router.get("/admin/notifications", response_class=HTMLResponse)
+@router.get(
+    "/admin/notifications",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_local_request)],
+)
 def notification_audit(request: Request, session: Annotated[Session, Depends(get_session)]):
     notifications = session.exec(
         select(PaymentNotification).order_by(PaymentNotification.id.desc()).limit(100)

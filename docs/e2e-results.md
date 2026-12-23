@@ -81,5 +81,5 @@ pending
 宣稱 E2E 通過。程式面的 TradeInfo AES-256-CBC、TradeSha、合法／錯誤通知、
 冪等與 ATM 兩段式流程已有 contract tests；它不再是本作品 demo 的執行條件。
 
-退款不列為「尚待 E2E」，因為 ECPay 官方明載信用卡請退款 API 無測試端點。
+退款不在 E2E 範圍內：本專案沒有串接 ECPay 的信用卡請退款 API（官方文件列有測試端點，但尚未實測）。
 本專案只展示並明確標示 sandbox policy simulation，不會用 production 做測試。

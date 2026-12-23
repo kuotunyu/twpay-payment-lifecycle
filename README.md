@@ -49,7 +49,7 @@ sequenceDiagram
 
 ## 功能模組與營運台
 
-系統提供完整控制台視窗 (`/admin/operations`)，整合四項日常金流運作：
+系統提供完整控制台視窗 (`/admin/operations`)，整合四項日常金流運作。營運台沒有登入機制，只能在本機開啟；經 cloudflared 或 ngrok 的 HTTP 通道連入會回 403：
 
 - **補償 (Recovery)**：向 ECPay Stage 發起主動查單，保存安全比對紀錄。
 - **定期定額 (Recurring)**：檢視扣款週期、成功期數、明細履歷與主動終止扣款。
@@ -131,11 +131,11 @@ flowchart TD
 uv sync --locked
 copy .env.example .env
 
-# 2. 執行全量 116 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
+# 2. 執行全量 129 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
 uv run python -m pytest -q
 
 # 3. 啟動服務 (開啟 http://127.0.0.1:8000/)
 uv run python -m uvicorn twpay_checkout.main:app
 ```
 
-系統測試覆蓋 116 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。
+系統測試覆蓋 129 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。

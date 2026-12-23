@@ -42,7 +42,7 @@ def app():
 
 @pytest.fixture()
 def client(app):
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://localhost:8000") as test_client:
         yield test_client
 
 
