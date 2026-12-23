@@ -27,7 +27,7 @@ def _args() -> argparse.Namespace:
     source.add_argument(
         "--download-stage",
         action="store_true",
-        help="Download from ECPay stage (requires vendor IP allowlist)",
+        help="Download from ECPay stage (not live-tested; if an IP limit is set, allow this host)",
     )
     parser.add_argument("--begin", type=date.fromisoformat, default=yesterday)
     parser.add_argument("--end", type=date.fromisoformat, default=yesterday)

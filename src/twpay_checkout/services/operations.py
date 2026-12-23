@@ -527,7 +527,7 @@ def build_reconciliation_request(
     period_start: date,
     period_end: date,
 ) -> PaymentRedirect:
-    """Build the signed stage request used after configuring an IP allowlist."""
+    """Build the signed stage request; any IP limit set at the vendor must allow this host."""
     host = urlsplit(STAGE_RECONCILIATION_URL).hostname or ""
     if host != "vendor-stage.ecpay.com.tw":
         raise AssertionError("Refusing non-stage ECPay reconciliation endpoint")

@@ -2,7 +2,7 @@
 
 規格來源（詳見 docs/gateway-notes.md）：
 - 檢查碼機制：https://developers.ecpay.com.tw/2902/
-- URLENCODE 轉換表：https://developers.ecpay.com.tw/?p=7446
+- URLENCODE 轉換表：https://developers.ecpay.com.tw/2904/
 - 產生訂單：https://developers.ecpay.com.tw/?p=2862
 """
 import hashlib
@@ -93,7 +93,7 @@ def _assert_stage(url: str) -> str:
 def net_urlencode(text: str) -> str:
     """官方 URLENCODE 轉換表「.NET 編碼(ecpay)」風格編碼，輸出小寫。
 
-    與 Python quote_plus 的差異（p=7446）：
+    與 Python quote_plus 的差異（見轉換表）：
     - ``! * ( )`` encode 後必須還原成原字元（``- _ .`` quote_plus 本就不編碼）
     - ``~`` quote_plus 不編碼，但 ECPay 要求保持 ``%7e``
     - 空白轉 ``+``（quote_plus 已符合）
