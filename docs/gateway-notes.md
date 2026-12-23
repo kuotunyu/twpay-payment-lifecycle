@@ -24,7 +24,7 @@
 
 1. 除 `CheckMacValue` 外所有參數依名稱 **A–Z 字典序**（不分大小寫）排序，以 `key=value` 用 `&` 串接。
 2. 最前面加 `HashKey={HashKey}&`，最後面加 `&HashIV={HashIV}`。
-3. 整串做 **URL encode**，結果必須符合官方「URLENCODE 轉換表」的 **.NET 編碼(ecpay)** 欄位（<https://developers.ecpay.com.tw/?p=7446>）。
+3. 整串做 **URL encode**，結果必須符合官方「URLENCODE 轉換表」的 **.NET 編碼(ecpay)** 欄位（<https://developers.ecpay.com.tw/2904/>）。
 4. 全字串**轉小寫** → **SHA256** → 雜湊值**轉大寫**＝CheckMacValue。
 
 **URL encode 轉換表重點（Python 實作要照做）**：
@@ -57,7 +57,7 @@ HashIV  = EkRm7iFT261dpevs
 ### 4. 測試環境
 
 - **測試商店（官方公開，<https://developers.ecpay.com.tw/2856/>）**：MerchantID **3002607**（信用卡有模擬 3D 驗證）；HashKey/HashIV 即第 3 節 fixture 值 → 已填入本專案 `.env`。
-  - ⚠️ 舊教學常見的 **2000132 已不在現行 AIO 文件**；網路流傳的 `ejCk326UnaZWKisg/q9jcZX8Ib9LM8wYk` 是**電子發票**測試金鑰，勿混用。
+  - ⚠️ 舊教學常見的 **2000132 已不在 AIO 測試特店資料頁**（部分 AIO 範例仍沿用這個編號），測試請用 3002607；網路流傳的 `ejCk326UnaZWKisg/q9jcZX8Ib9LM8wYk` 是**電子發票**測試金鑰，勿混用。
 - **測試廠商後台**：<https://vendor-stage.ecpay.com.tw/>，帳號 `stagetest3`／密碼 `test1234`／統編 `00000000`。
 - **測試信用卡**：`4311-9511-1111-1111`、`4311-9522-2222-2222`（海外卡 `4000-2011-1111-1111`）；安全碼任意三碼；效期填未來月年；**3D 驗證簡訊 OTP 固定 `1234`**。
 - **ATM 模擬入帳**：取號後登入測試後台 →「一般訂單查詢 > 全方位金流訂單」→ 該筆訂單按「**模擬付款**」→ 綠界發付款結果通知（`RtnCode=1`、`SimulatePaid=1`，不會撥款）。
@@ -96,7 +96,7 @@ HashIV  = EkRm7iFT261dpevs
 #### 8.1 定期定額
 
 - 建單仍使用 AIO V5 測試端點，`ChoosePayment=Credit`。
-- 必填週期欄位：`PeriodAmount`（須等於 `TotalAmount`）、`PeriodType`（`D`／`M`／`Y`）、`Frequency`、`ExecTimes`、`PeriodReturnURL`。
+- 必填週期欄位：`PeriodAmount`（須等於 `TotalAmount`）、`PeriodType`（`D`／`M`／`Y`）、`Frequency`、`ExecTimes`。`PeriodReturnURL` 官方為非必填（String(200)）；本專案靠它接收第二期起的結果，因此程式規定必帶。
 - `Frequency` 範圍：日繳 1–365、月繳 1–12、年繳固定 1。
 - 第一次授權結果走一般 `ReturnURL`；第二期起每期結果送到 `PeriodReturnURL`，應回純文字 `1|OK`。
 - 每期通知包含 `MerchantTradeNo`、`TradeNo`、`PeriodType`、`Frequency`、`ExecTimes`、`PeriodAmount`、`TotalSuccessTimes`、`TotalSuccessAmount` 等。通知只發送一次，因此漏單仍須由查詢／對帳補償。
@@ -124,7 +124,7 @@ HashIV  = EkRm7iFT261dpevs
 
 - 測試下載端點：`https://vendor-stage.ecpay.com.tw/PaymentMedia/TradeNoAio`，表單 POST。
 - 主要欄位：`MerchantID`、`DateType`（2 付款日／4 撥款日／6 訂單日）、`BeginDate`、`EndDate`、`MediaFormated=2`（CSV V3）、`CharSet=2`（UTF-8）、`CheckMacValue`；可選 `PaymentType` 等篩選。
-- 後台必須先設定下載 IP 白名單，且同 IP 每分鐘只能下載一個檔案。因此 portfolio demo 以「CSV 匯入 + 相同 parser／比對器」做可重現展示，另保留 stage downloader 的 request builder。
+- 後台可選擇設定允許呼叫的 IP：有設定就只收該 IP，沒設定則不限制；同 IP 每分鐘只能下載一個檔案（<https://developers.ecpay.com.tw/2896/>）。本專案沒有實測下載，portfolio demo 以「CSV 匯入 + 相同 parser／比對器」做可重現展示，另保留 stage downloader 的 request builder。
 - 對帳以 `MerchantTradeNo` 對 DB 訂單，分類為 matched、missing_local、missing_gateway、amount_mismatch、status_mismatch；不能因匯入報表而直接改訂單狀態。
 - 官方來源：<https://developers.ecpay.com.tw/2896/>。
 
@@ -134,7 +134,7 @@ HashIV  = EkRm7iFT261dpevs
 
 ### 1. 手冊版本與端點
 
-- 本專案依據的手冊：**《線上交易─幕前支付技術串接手冊》NDNF-1.2.3（2026-07-14 發布）**。官方已更新到 NDNF-1.2.6（2026-10-01，2026-12-23 查閱），兩版差異尚未比對，官方下載頁 <https://www.newebpay.com/website/Page/content/download_api>（對程式抓取回 403，需瀏覽器人工下載）。本地副本：`docs/vendor/NDNF-1.2.3.pdf`。
+- 本專案依據的手冊：**《線上交易─幕前支付技術串接手冊》NDNF-1.2.3（2026-07-14 發布）**。官方已更新到 NDNF-1.2.6（2026-10-01，2026-12-23 查閱並比對）：本專案用到的信用卡與 ATM 參數、端點、加解密和查詢規格不變；新增的 BNPL 若要串接，前景 `Status=SUCCESS` 仍可能待人工審核，須看 `TradeStatus`。官方下載頁 <https://www.newebpay.com/website/Page/content/download_api>（對程式抓取回 403，需瀏覽器人工下載）。本地副本：`docs/vendor/NDNF-1.2.3.pdf`。
 - `Version` 參數：手冊規格值 **2.3**；**2.0 完全相容**且官方範例程式自身用 2.0 → **本專案用 2.0**（TWQR／OrderDetail 等 2.2+/2.3 專屬功能不用）。
 
 | API | 測試環境（本專案唯一使用） | 正式環境（**禁止**） | Version |
@@ -182,11 +182,11 @@ TradeSha = C80876AEBAC0036268C0E240E5BFF69C0470DE9606EEE083C5C8DD64FDB3347A
 - **測試站**：<https://cwww.newebpay.com/> 註冊會員（與正式站完全獨立）→ 建立商店 →「商店管理」取得測試用 MerchantID／HashKey／HashIV → 填入 `.env`。
 - ⚠️ **測試站會員帳密與測試資料自註冊日起僅 30 天有效**（官方手冊明文）→ 接近實測（M5/M7）時再申請。
 - **測試信用卡只收 `4000-2211-1111-1111`**（一次付清＋分期；效期、末三碼任填），其他卡號一律失敗。另有紅利卡 `4003-5511-1111-1111`、AE `3760-000000-00006`。
-- **非即時付款測試行為**：ATM（VACC）取號後系統會**自動**送出交易完成訊息（不需、也沒有手動模擬按鈕）——出自官方捐款平台手冊測試表，MPG 沙盒是否完全一致以實測為準。
+- **非即時付款測試行為**：ATM（VACC）取號後，到測試站「會員專區／銷售記錄查詢」對該筆交易執行「**模擬觸發**」，系統才會送付款完成訊息到 NotifyURL（NDNF-1.2.3 附錄 1，第 93 頁）。直接模擬完成的是 WebATM，不是 VACC。本專案未實測。
 
 ### 5. 回傳網址與通知語意（NDNF-1.2.3 §4.2）
 
-| 參數（帶在 TradeInfo 內，String(255)，僅 80/443 port） | 性質 | 商店應回應 |
+| 參數（帶在 TradeInfo 內，String(200)；NotifyURL／ReturnURL 僅 80/443 port） | 性質 | 商店應回應 |
 |---|---|---|
 | `NotifyURL` | **付款完成背景通知**（Server POST）——入帳唯一依據 | **HTTP 200**（body 不拘、不需 SUCCESS 字串）。Retry **3 次**都收不到 200 → 判定失敗並寄「Notify 觸發失敗通知信」（官方手冊常見問題明文） |
 | `ReturnURL` | 付款完成前景導回（瀏覽器 **Form POST**） | 只做顯示 |
@@ -226,7 +226,7 @@ TradeSha = C80876AEBAC0036268C0E240E5BFF69C0470DE9606EEE083C5C8DD64FDB3347A
 | ATM 繳費期限 | `ExpireDate`＝天數（Int，預設 3） | `ExpireDate`＝`Ymd` 日期（預設 7 天） |
 | 測試金鑰 | 官方公開（3002607） | 自行到 cwww 註冊（30 天效期） |
 | 測試卡 | 4311-9511-1111-1111 等，OTP 固定 1234 | 只收 4000-2211-1111-1111 |
-| ATM 測試入帳 | 測試後台手動「模擬付款」（SimulatePaid=1） | 取號後自動發通知 |
+| ATM 測試入帳 | 測試後台手動「模擬付款」（SimulatePaid=1） | 會員專區手動「模擬觸發」 |
 | 官方 SDK | 有（Python，低維護；API-Skill 測試向量活躍） | 無（PDF 手冊附 PHP 範例） |
 
 ## 四、本專案測試流程摘要
@@ -235,5 +235,5 @@ TradeSha = C80876AEBAC0036268C0E240E5BFF69C0470DE9606EEE083C5C8DD64FDB3347A
 2. **綠界信用卡**：商品頁下單 → 測試卡 `4311-9511-1111-1111`（CVV 任意、OTP `1234`）→ ReturnURL 背景通知 → 訂單 `paid`。
 3. **綠界 ATM**：下單取號（PaymentInfoURL → `awaiting_payment`，頁面顯示虛擬帳號）→ vendor-stage 後台「模擬付款」→ ReturnURL（SimulatePaid=1）→ `paid`。
 4. **藍新信用卡**：下單 → 測試卡 `4000-2211-1111-1111` → NotifyURL → `paid`。
-5. **藍新 ATM（VACC）**：下單取號（CustomerURL → `awaiting_payment`）→ 沙盒自動發 NotifyURL → `paid`。
+5. **藍新 ATM（VACC）**：下單取號（CustomerURL → `awaiting_payment`）→ 測試站「銷售記錄查詢」執行「模擬觸發」→ NotifyURL → `paid`。
 6. 全程可在本機的 <http://localhost:8000/admin/notifications> 稽核頁看到每筆原始通知、驗簽結果、金額比對結果與處理結果。

@@ -20,7 +20,7 @@
 <div class="truth-strip" role="note">
   <span><i class="truth-live"></i><strong>LIVE STAGE</strong> 建單、通知、主動查單</span>
   <span><i class="truth-sim"></i><strong>SIMULATED</strong> 退款（未串接退款 API）</span>
-  <span><i class="truth-import"></i><strong>IMPORT</strong> 對帳 CSV（stage 下載需 IP 白名單）</span>
+  <span><i class="truth-import"></i><strong>IMPORT</strong> 對帳 CSV（stage 下載尚未實測）</span>
 </div>
 
 <section id="queries" class="ops-section">
@@ -221,7 +221,7 @@
     </div>
   </details>
   {% else %}
-  <p class="muted">尚未匯入對帳檔。stage 下載 request builder 已實作；實際下載需先在 ECPay 後台設定 IP 白名單。</p>
+  <p class="muted">尚未匯入對帳檔。stage 下載 request builder 已實作；實際下載尚未實測；若 ECPay 後台設有 IP 限制，本機 IP 須在允許清單內。</p>
   {% endfor %}
 </section>
 {% endblock %}
