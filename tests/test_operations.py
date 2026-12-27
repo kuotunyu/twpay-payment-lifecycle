@@ -328,18 +328,24 @@ def test_reconciliation_reports_differences_without_mutating_orders(client, app)
     paid_no = place_order(client, "ecpay", "credit_card")
     blank_status_no = place_order(client, "ecpay", "credit_card")
     missing_gateway_no = place_order(client, "ecpay", "credit_card")
-    client.post("/callbacks/ecpay/notify", data=ecpay_payment_payload(paid_no))
+    today = date.today()
+    payment = ecpay_payment_payload(
+        paid_no, TradeNo="GW-PAID", PaymentDate=f"{today:%Y/%m/%d} 12:00:00"
+    )
+    client.post("/callbacks/ecpay/notify", data=payment)
     csv_text = (
         "MerchantTradeNo,TradeNo,TradeAmt,PaymentStatus\n"
         f"{paid_no},GW-PAID,450,1\n"
         f"{blank_status_no},GW-BLANK,450,\n"
         "TEXTERNAL000000001,GW-ONLY,990,1\n"
     )
-    today = date.today().isoformat()
-
     response = client.post(
         "/admin/reconciliation",
-        data={"period_start": today, "period_end": today},
+        data={
+            "period_start": today.isoformat(),
+            "period_end": today.isoformat(),
+            "date_basis": "created",
+        },
         files={"report": ("ecpay-v3.csv", csv_text.encode("utf-8"), "text/csv")},
         follow_redirects=False,
     )

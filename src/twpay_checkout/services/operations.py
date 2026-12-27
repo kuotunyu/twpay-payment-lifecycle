@@ -1,8 +1,6 @@
 """ECPay payment-operations services: query recovery, refunds, and reconciliation."""
 from __future__ import annotations
 
-import csv
-import io
 import secrets
 from collections.abc import Callable, Mapping
 from datetime import date, datetime
@@ -23,10 +21,6 @@ from ..models import (
     OrderStatus,
     PaymentMethod,
     QueryOutcome,
-    ReconciliationItem,
-    ReconciliationResult,
-    ReconciliationRun,
-    ReconciliationStatus,
     RefundAction,
     RefundRequest,
     RefundStatus,
@@ -39,6 +33,7 @@ from ..models import (
     SubscriptionQueryOutcome,
     SubscriptionStatus,
 )
+from .reconciliation import reconcile_csv as reconcile_csv
 from .transitions import can_transition_order, can_transition_subscription
 
 FormTransport = Callable[[str, Mapping[str, str]], str]
@@ -543,155 +538,3 @@ def build_reconciliation_request(
         params, gateway.hash_key, gateway.hash_iv
     )
     return PaymentRedirect(action_url=STAGE_RECONCILIATION_URL, fields=params)
-
-
-def _value(row: Mapping[str, str], aliases: tuple[str, ...]) -> str:
-    normalized = {
-        str(key).replace("\ufeff", "").strip(): (value or "").strip()
-        for key, value in row.items()
-    }
-    for alias in aliases:
-        if alias in normalized:
-            return normalized[alias]
-    return ""
-
-
-def _gateway_is_paid(value: str) -> bool:
-    return value.strip().lower() in {
-        "1",
-        "paid",
-        "success",
-        "已付款",
-        "付款成功",
-        "交易成功",
-    }
-
-
-def reconcile_csv(
-    session: Session,
-    *,
-    csv_text: str,
-    source_name: str,
-    period_start: date,
-    period_end: date,
-) -> ReconciliationRun:
-    """Import an ECPay CSV and persist a non-mutating difference report."""
-    run = ReconciliationRun(
-        period_start=period_start,
-        period_end=period_end,
-        source_name=source_name[:255] or "uploaded.csv",
-        status=ReconciliationStatus.COMPLETED,
-    )
-    session.add(run)
-    session.flush()
-    try:
-        reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
-        if not reader.fieldnames:
-            raise ValueError("CSV 缺少標題列")
-        gateway_rows: dict[str, dict[str, str | int | None]] = {}
-        for source_row in reader:
-            order_no = _value(
-                source_row,
-                ("MerchantTradeNo", "特店交易編號", "廠商訂單編號"),
-            )
-            if not order_no:
-                continue
-            amount_text = _value(
-                source_row, ("TradeAmt", "交易金額", "訂單金額", "金額")
-            ).replace(",", "")
-            gateway_rows[order_no] = {
-                "trade_no": _value(
-                    source_row, ("TradeNo", "綠界交易編號", "交易編號")
-                )
-                or None,
-                "amount": int(amount_text) if amount_text.isdigit() else None,
-                "status": _value(
-                    source_row, ("PaymentStatus", "付款狀態", "交易狀態")
-                ),
-            }
-
-        local_orders = session.exec(
-            select(Order).where(
-                Order.gateway == GatewayName.ECPAY,
-                Order.created_at >= datetime.combine(period_start, datetime.min.time()),
-                Order.created_at
-                <= datetime.combine(period_end, datetime.max.time()),
-            )
-        ).all()
-        local_by_no = {order.order_no: order for order in local_orders}
-        items: list[ReconciliationItem] = []
-
-        for order_no, gateway_row in gateway_rows.items():
-            order = local_by_no.get(order_no)
-            if order is None:
-                result = ReconciliationResult.MISSING_LOCAL
-                local_amount = None
-                local_status = None
-            else:
-                local_amount = order.amount
-                local_status = order.status.value
-                gateway_amount = gateway_row["amount"]
-                gateway_status = str(gateway_row["status"]).strip()
-                if gateway_amount != order.amount:
-                    result = ReconciliationResult.AMOUNT_MISMATCH
-                elif not gateway_status or _gateway_is_paid(gateway_status) != (
-                    order.status == OrderStatus.PAID
-                ):
-                    result = ReconciliationResult.STATUS_MISMATCH
-                else:
-                    result = ReconciliationResult.MATCHED
-            items.append(
-                ReconciliationItem(
-                    run_id=run.id or 0,
-                    order_no=order_no,
-                    gateway_trade_no=str(gateway_row["trade_no"] or "") or None,
-                    local_amount=local_amount,
-                    gateway_amount=(
-                        gateway_row["amount"]
-                        if isinstance(gateway_row["amount"], int)
-                        else None
-                    ),
-                    local_status=local_status,
-                    gateway_status=str(gateway_row["status"] or ""),
-                    result=result,
-                )
-            )
-
-        for order_no, order in local_by_no.items():
-            if order_no not in gateway_rows:
-                items.append(
-                    ReconciliationItem(
-                        run_id=run.id or 0,
-                        order_no=order_no,
-                        gateway_trade_no=order.gateway_trade_no,
-                        local_amount=order.amount,
-                        local_status=order.status.value,
-                        result=ReconciliationResult.MISSING_GATEWAY,
-                    )
-                )
-
-        run.gateway_rows = len(gateway_rows)
-        run.local_rows = len(local_orders)
-        run.matched_rows = sum(
-            item.result == ReconciliationResult.MATCHED for item in items
-        )
-        run.difference_rows = len(items) - run.matched_rows
-        for item in items:
-            session.add(item)
-        session.add(run)
-        session.commit()
-        session.refresh(run)
-        return run
-    except Exception as exc:
-        session.rollback()
-        failed = ReconciliationRun(
-            period_start=period_start,
-            period_end=period_end,
-            source_name=source_name[:255] or "uploaded.csv",
-            status=ReconciliationStatus.FAILED,
-            error_message=str(exc),
-        )
-        session.add(failed)
-        session.commit()
-        session.refresh(failed)
-        return failed
