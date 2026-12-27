@@ -125,7 +125,7 @@ HashIV  = EkRm7iFT261dpevs
 - 測試下載端點：`https://vendor-stage.ecpay.com.tw/PaymentMedia/TradeNoAio`，表單 POST。
 - 主要欄位：`MerchantID`、`DateType`（2 付款日／4 撥款日／6 訂單日）、`BeginDate`、`EndDate`、`MediaFormated=2`（CSV V3）、`CharSet=2`（UTF-8）、`CheckMacValue`；可選 `PaymentType` 等篩選。
 - 後台可選擇設定允許呼叫的 IP：有設定就只收該 IP，沒設定則不限制；同 IP 每分鐘只能下載一個檔案（<https://developers.ecpay.com.tw/2896/>）。本專案沒有實測下載，portfolio demo 以「CSV 匯入 + 相同 parser／比對器」做可重現展示，另保留 stage downloader 的 request builder。
-- 對帳以 `MerchantTradeNo` 對 DB 訂單，分類為 matched、missing_local、missing_gateway、amount_mismatch、status_mismatch；不能因匯入報表而直接改訂單狀態。
+- 匯入時依 `MerchantTradeNo` 分組並比對 ECPay 訂單，另行標記重複、衝突、交易編號與日期差異。下載固定依付款日，手動匯入可選付款日或建單日。匯入不修改訂單。[離線測試與報告判讀](local-testing.md#對帳-cli)
 - 官方來源：<https://developers.ecpay.com.tw/2896/>。
 
 ---

@@ -96,6 +96,17 @@ class ReconciliationResult(str, Enum):
     MISSING_GATEWAY = "missing_gateway"
     AMOUNT_MISMATCH = "amount_mismatch"
     STATUS_MISMATCH = "status_mismatch"
+    DUPLICATE_ROWS = "duplicate_rows"
+    CONFLICTING_ROWS = "conflicting_rows"
+    TRADE_NO_MISMATCH = "trade_no_mismatch"
+    INVALID_AMOUNT = "invalid_amount"
+    OUTSIDE_PERIOD = "outside_period"
+    UNKNOWN_PAYMENT_DATE = "unknown_payment_date"
+    SHARED_TRADE = "shared_trade"
+    UNVERIFIED_TRADE = "unverified_trade"
+    DATE_MISMATCH = "date_mismatch"
+    REFUND_REVIEW = "refund_review"
+    UNPAID = "unpaid"
 
 
 def _enum_col(enum_cls: type[Enum], **kwargs) -> Column:
@@ -343,6 +354,19 @@ class ReconciliationRun(SQLModel, table=True):
     difference_rows: int = 0
     error_message: str = ""
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class ReconciliationAudit(SQLModel, table=True):
+    """Additive metadata. Historical reports have no audit row."""
+
+    __tablename__ = "reconciliation_audit"
+
+    run_id: int = Field(foreign_key="reconciliation_run.id", primary_key=True)
+    date_basis: str
+    raw_rows: int = 0
+    duplicate_rows: int = 0
+    invalid_rows: int = 0
+    notes: str = ""
 
 
 class ReconciliationItem(SQLModel, table=True):

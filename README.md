@@ -21,7 +21,7 @@
 3. **主動查單補償機制 (Query Recovery)**：
    防範背景通知丟包，透過 `QueryTradeInfo/V5` 進行主動查單；經驗簽、訂單編號與金額三重比對完全相符後方補入帳。
 4. **防竄改安全導向與對帳稽核**：
-   外部通知必須通過 `CheckMacValue` SHA256 驗簽，金額以資料庫訂單為唯一真相。支援 ECPay CSV V3 每日自動對帳與產出差異報表。
+   外部通知必須通過 `CheckMacValue` SHA256 驗簽，金額以資料庫訂單為唯一真相。可[離線匯入 CSV 對帳](docs/local-testing.md#對帳-cli)，依付款日或建單日列出差異。ECPay 測試環境的檔案下載尚未實測。
 
 ---
 
@@ -54,7 +54,7 @@ sequenceDiagram
 - **補償 (Recovery)**：向 ECPay Stage 發起主動查單，保存安全比對紀錄。
 - **定期定額 (Recurring)**：檢視扣款週期、成功期數、明細履歷與主動終止扣款。
 - **退款政策演練 (Refund Policy)**：模擬退款與放棄流程，稽核剩餘可退金額與冪等性 (Idempotency)。
-- **每日對帳 (Reconciliation)**：匯入 ECPay CSV V3 報表，產出不可變之平帳與差異明細。
+- **每日對帳 (Reconciliation)**：依報表的日期基準比對。同單多列衝突、跨單共用交易號或已付款卻缺交易號時會提示查核。只比對訂單及訂閱首期，續扣、退款和撥款需另查。匯入不更動訂單。
 
 ---
 
@@ -83,7 +83,7 @@ sequenceDiagram
 | **Illegal State Transition** | State Machine Policy | 集中式狀態矩陣 (`transitions.py`)，終態 (`PAID`/`FAILED`/`CANCELED`/`COMPLETED`) 阻斷倒退 |
 | **Missed Payment Webhook** | Proactive Recovery | `QueryTradeInfo/V5` 查單驗簽與金額三重比對，原子同步 Order 與 Subscription |
 | **Idempotency Key Conflict** | Policy Engine | 相同 Key 傳入衝突參數時拒絕 (`RefundStatus.REJECTED`)，阻斷誤用與覆蓋 |
-| **Reconciliation Duplication** | DB Constraint | 對帳明細複合唯一約束 (`uq_reconciliation_item_run_order`) 防範重複比對列 |
+| **Reconciliation Duplication** | 匯入檢查與 DB 唯一約束 | 比對前依單號分組，區分重複與衝突。每批每單只寫入一筆判定，另存來源列數與異常摘要 |
 
 ---
 
@@ -131,11 +131,11 @@ flowchart TD
 uv sync --locked
 copy .env.example .env
 
-# 2. 執行全量 140 項測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
+# 2. 執行完整測試（包含狀態機、故障注入、冪等與 DB 邊界測試）
 uv run python -m pytest -q
 
 # 3. 啟動服務 (開啟 http://127.0.0.1:8000/)
 uv run python -m uvicorn twpay_checkout.main:app
 ```
 
-系統測試覆蓋 140 項單元與整合測試，包含 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。
+單元與整合測試涵蓋 CSV 同單換序、跨日付款、舊報告相容性、 ECPay 官方 CheckMacValue 範例、.NET URL Encode 特殊字元、偽造簽章防禦、ATM 取號/逾期、定期定額扣款、查單補償、狀態機表格驅動測試、交易回滾故障注入測試以及 DB Invariant 防禦測試。

@@ -20,6 +20,7 @@ from ..models import (
     GatewayName,
     GatewayQueryLog,
     Order,
+    ReconciliationAudit,
     ReconciliationItem,
     ReconciliationRun,
     RefundAction,
@@ -37,6 +38,7 @@ from ..services.operations import (
     reconcile_csv,
     simulate_refund,
 )
+from ..services.reconciliation import DateBasis, taipei_today
 
 router = APIRouter(
     prefix="/admin",
@@ -87,6 +89,14 @@ def operations_dashboard(
     runs = session.exec(
         select(ReconciliationRun).order_by(ReconciliationRun.id.desc()).limit(20)
     ).all()
+    audits = {
+        audit.run_id: audit
+        for audit in session.exec(
+            select(ReconciliationAudit).where(
+                ReconciliationAudit.run_id.in_([run.id for run in runs])
+            )
+        )
+    }
     run_items: dict[int, list[ReconciliationItem]] = {}
     for run in runs:
         if run.id is not None:
@@ -117,12 +127,13 @@ def operations_dashboard(
             "refunds": refunds,
             "runs": runs,
             "run_items": run_items,
+            "audits": audits,
             "order_by_id": order_by_id,
             "subscription_by_order": subscription_by_order,
             "refund_tokens": {
                 order.order_no: secrets.token_urlsafe(18) for order in orders
             },
-            "today": date.today().isoformat(),
+            "today": taipei_today().isoformat(),
             "metrics": {
                 "orders": len(orders),
                 "subscriptions": len(subscriptions),
@@ -245,6 +256,7 @@ async def upload_reconciliation(
     report: UploadFile,
     period_start: Annotated[date, Form()],
     period_end: Annotated[date, Form()],
+    date_basis: Annotated[DateBasis, Form()] = "paid",
 ) -> RedirectResponse:
     if period_start > period_end:
         raise HTTPException(status_code=422, detail="period_start must be <= period_end")
@@ -261,6 +273,7 @@ async def upload_reconciliation(
         source_name=report.filename or "uploaded.csv",
         period_start=period_start,
         period_end=period_end,
+        date_basis=date_basis,
     )
     return RedirectResponse(
         f"/admin/operations?reconciliation={run.status.value}#reconciliation",

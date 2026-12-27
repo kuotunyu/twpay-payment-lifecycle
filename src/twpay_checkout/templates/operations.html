@@ -193,20 +193,37 @@
 <section id="reconciliation" class="ops-section">
   <div class="section-heading">
     <div><p class="eyebrow">04 / Reconciliation</p><h2>每日對帳差異報表</h2></div>
-    <p>匯入不修改訂單，只產生 matched／缺單／金額／狀態差異。</p>
+    <p>匯入不修改訂單。依報表選擇日期基準，重複或衝突的列會另行標示。</p>
   </div>
   <form class="card reconcile-form" method="post" action="/admin/reconciliation" enctype="multipart/form-data">
+    <label>日期基準<select name="date_basis"><option value="paid">付款日</option><option value="created">建單日</option></select></label>
     <label>起日<input type="date" name="period_start" value="{{ today }}" required></label>
     <label>迄日<input type="date" name="period_end" value="{{ today }}" required></label>
     <label class="file-field">ECPay CSV V3（UTF-8）<input type="file" name="report" accept=".csv,text/csv" required></label>
     <button type="submit">比對並留下稽核</button>
   </form>
+  <p class="muted">僅核對訂單與訂閱首期，續扣、退款與撥款需另查。日期預設為台北今日，付款日依本機付款時間。CSV 缺日期欄時只核對本機日期。</p>
   {% for run in runs %}
+  {% set audit = audits.get(run.id) %}
   <details class="reconcile-run" {{ "open" if loop.first else "" }}>
     <summary>
       <span>#{{ run.id }} · {{ run.period_start }} → {{ run.period_end }} · {{ run.source_name }}</span>
-      <strong>{{ run.matched_rows }} matched / {{ run.difference_rows }} differences</strong>
+      {% if run.status.value == 'failed' %}
+      <strong class="ng">匯入失敗</strong>
+      {% else %}
+      <strong>{% if run.difference_rows %}待查{% elif audit and audit.raw_rows == 0 %}無比對資料{% else %}已完成{% endif %} · {{ run.matched_rows }} matched / {{ run.difference_rows }} differences</strong>
+      {% endif %}
     </summary>
+    {% if audit %}
+    <p>{{ "付款日" if audit.date_basis == "paid" else "建單日" }}
+      {% if run.status.value == 'completed' %}
+      · 原始列 {{ audit.raw_rows }} · 唯一單號 {{ run.gateway_rows }} · 重複列 {{ audit.duplicate_rows }} · 無效列 {{ audit.invalid_rows }} · 本機比對 {{ run.local_rows }}
+      {% endif %}
+    </p>
+    {% if audit.notes %}<p class="ng" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ audit.notes }}</p>{% endif %}
+    {% else %}
+    <p class="muted">舊報告 · 未記錄日期基準與原始列數，保留當時結果。</p>
+    {% endif %}
     {% if run.error_message %}<p class="ng">{{ run.error_message }}</p>{% endif %}
     <div class="table-shell">
       <table>
